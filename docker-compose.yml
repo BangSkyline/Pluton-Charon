@@ -1,0 +1,63 @@
+version: '3.7'
+
+volumes:
+    prometheus_data: {}
+    grafana_data: {}
+
+networks:
+  cosmos:
+    external: true
+    name: cosmos
+
+services:
+
+  prometheus:
+    build:
+      context: ./prometheus
+      dockerfile: Dockerfile
+    image: encelade:V1
+    networks:
+      cosmos:
+        ipv4_address: 192.168.95.40
+    volumes:
+      - prometheus_data:/prometheus
+    ports:
+      - 8180:9090
+    depends_on:
+      - cadvisor
+    restart: always
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor
+    networks:
+      cosmos:
+        ipv4_address: 192.168.95.43
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:rw
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    ports:
+      - 8183:8080
+    deploy:
+      mode: global
+    restart: always
+
+  grafana:
+    image: grafana/grafana
+    user: "472"
+    networks:
+      cosmos:
+        ipv4_address: 192.168.95.44
+    depends_on:
+      - prometheus
+    ports:
+      - 8184:3000
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning/:/etc/grafana/provisioning/
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=Skyline
+      - GF_SERVER_ROOT_URL=http://localhost:8184
+    restart: always
